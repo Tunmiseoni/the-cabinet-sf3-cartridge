@@ -310,3 +310,35 @@ fn a_missing_rom_is_reported_to_the_cabinet() {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn a_member_given_player_three_steps_out_to_spectate() {
+    let scratch = Scratch::new("player-three");
+    let retroarch = scratch.fake_retroarch(&["[INFO] [Netplay] You have joined as player 3"]);
+    let mut program = Program::start(&scratch, &start(&scratch, Role::Member, "n3", &retroarch));
+    program.send(&ToProgram::MemberState {
+        member_id: "n1".to_string(),
+        state: json!({
+            "nick": "player-one",
+            "lobby": {
+                "hostNick": "player-one",
+                "firstTo": 2,
+                "phase": "waiting",
+                "players": 1,
+                "spectators": 0,
+                "hostSeat": 1,
+                "seats": ["player-one", null],
+                "queue": [],
+                "revision": 1
+            }
+        }),
+    });
+    program.wait_for("ready", |message| matches!(message, FromProgram::Ready {}));
+    let (_, ui) = program.wait_for_public("spectating", |public| {
+        public["seat"].is_null() && public["nick"] == json!("watcher")
+    });
+    assert!(ui.contains(&Widget::Text {
+        value: "Watching — you're in the queue".to_string()
+    }));
+    assert_eq!(program.stop(), 0);
+}

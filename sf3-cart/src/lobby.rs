@@ -47,9 +47,12 @@ pub(crate) struct Lobby {
 }
 
 impl Lobby {
+    /// A new lobby with the host already in its chosen seat, so a joiner that reads the lobby
+    /// before the host's netplay log reports the seat does not ask for it.
     pub(crate) fn new(host_nick: impl Into<String>, first_to: u8, host_seat: Option<u8>) -> Self {
-        Self {
-            host_nick: host_nick.into(),
+        let host_nick = host_nick.into();
+        let mut lobby = Self {
+            host_nick: host_nick.clone(),
             first_to,
             phase: LobbyPhase::Waiting,
             players: 0,
@@ -62,7 +65,13 @@ impl Lobby {
             awaiting_coin: None,
             nicks: Default::default(),
             revision: 0,
+        };
+        if let Some(seat) = host_seat {
+            let mut seats = Seats::default();
+            seats.set(seat, Some(host_nick));
+            lobby.set_seats(&seats);
         }
+        lobby
     }
 
     pub(crate) fn bump(&mut self) {
@@ -199,12 +208,21 @@ mod tests {
     }
 
     #[test]
-    fn a_new_lobby_is_waiting() {
+    fn a_new_lobby_seats_the_host_and_waits() {
         let lobby = lobby();
         assert_eq!(lobby.phase, LobbyPhase::Waiting);
-        assert_eq!(lobby.players, 0);
-        assert_eq!(lobby.revision, 0);
+        assert_eq!(lobby.players, 1);
+        assert_eq!(lobby.seats[0].as_deref(), Some("player-one"));
         assert_eq!(lobby.host_seat, Some(1));
+        let spectating = Lobby::new("player-one", 2, None);
+        assert_eq!(spectating.seats, [None, None]);
+        assert_eq!(spectating.revision, 0);
+    }
+
+    #[test]
+    fn a_host_playing_seat_two_leaves_seat_one_free() {
+        let lobby = Lobby::new("player-one", 2, Some(2));
+        assert_eq!(lobby.seats, [None, Some("player-one".to_string())]);
     }
 
     #[test]
@@ -240,17 +258,18 @@ mod tests {
     #[test]
     fn the_score_is_tracked_and_bumps_the_revision() {
         let mut lobby = lobby();
+        let before = lobby.revision;
         lobby.set_score(SetScore {
             p1_games: 1,
             ..Default::default()
         });
         assert_eq!(lobby.set.p1_games, 1);
-        assert_eq!(lobby.revision, 1);
+        assert_eq!(lobby.revision, before + 1);
         lobby.set_score(SetScore {
             p1_games: 1,
             ..Default::default()
         });
-        assert_eq!(lobby.revision, 1);
+        assert_eq!(lobby.revision, before + 1);
     }
 
     #[test]

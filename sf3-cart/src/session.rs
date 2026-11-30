@@ -361,14 +361,20 @@ impl<W: Write> Session<W> {
         let Some(role) = self.emulator.as_ref().map(|emulator| emulator.role) else {
             return;
         };
-        log::debug!("retroarch: {line}");
+        if line.contains("[Netplay]") {
+            log::info!("retroarch: {line}");
+        } else {
+            log::debug!("retroarch: {line}");
+        }
         if !self.tracker.feed(role, line) {
             return;
         }
         let info = self.tracker.info().clone();
         if role != Role::P1 {
-            if let Some(slot) = info.self_player {
-                self.current_slot = Some(slot);
+            match info.self_player {
+                Some(slot) if slot > 2 => self.step_out_of_extra_slot(slot),
+                Some(slot) => self.current_slot = Some(slot),
+                None => {}
             }
         }
         if let Some(lobby) = self
@@ -377,6 +383,20 @@ impl<W: Write> Session<W> {
             .filter(|_| self.start.role == CabinetRole::Host)
         {
             lobby.observe_netplay(&info);
+        }
+    }
+
+    /// Two joiners that read the same free seat both ask for it; RetroArch gives the second one
+    /// the next input device ("player 3"), which the game never reads and the lobby cannot seat.
+    /// Step back out to spectate, so the host queues this member for the next rotation instead.
+    fn step_out_of_extra_slot(&mut self, slot: u8) {
+        log::info!("joined as player {slot}, which the game does not use; spectating instead");
+        match retroarch::command::toggle_game_watch(self.retroarch.command_port()) {
+            Ok(()) => {
+                self.current_slot = None;
+                self.status = "Watching — you're in the queue".to_string();
+            }
+            Err(err) => log::warn!("cannot step out of player {slot}: {err}"),
         }
     }
 

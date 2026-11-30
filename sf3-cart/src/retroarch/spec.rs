@@ -152,15 +152,13 @@ fn preset_binds(input: &RetroArchInput) -> [(&'static str, &'static str, &str); 
 /// `network/netplay/netplay_frontend.c`), not from the player slot it was assigned, so the
 /// keyboard always has to be on `input_player1_*`. The seat is independent of the connect
 /// direction, so both host and client bind here; a seat-2 instance also keeps the
-/// `input_player2_*` binds as a hedge. No seat -> no input (a spectator).
+/// `input_player2_*` binds as a hedge. A spectator binds too: it sends no input while it watches,
+/// and a rotation can seat it later without a relaunch, when it must coin in with the preset.
 fn write_preset_binds(
     content: &mut String,
     input: &RetroArchInput,
     seat: Option<u8>,
 ) -> crate::util::Result<()> {
-    if seat.is_none() {
-        return Ok(());
-    }
     let mut prefixes: Vec<&str> = vec!["input_player1"];
     if seat == Some(2) {
         prefixes.push("input_player2");
@@ -880,7 +878,7 @@ mod tests {
             .spec(&request(Role::Spectator, &rom, "100.64.0.2"))
             .unwrap();
         let spectator = overrides(&provider, Role::Spectator);
-        assert!(!spectator.contains("input_player1_"));
+        assert!(spectator.contains("input_player1_select = \"num5\""));
         assert!(!spectator.contains("input_player2_"));
         assert!(!spectator.contains("netplay_request_device"));
     }
