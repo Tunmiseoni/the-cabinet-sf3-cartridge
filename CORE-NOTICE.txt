@@ -1,0 +1,23 @@
+The Cabinet SF3 cartridge — frozen FBNeo libretro core notice
+=============================================================
+
+The cores-v1 release assets are FBNeo libretro cores, not part of this
+repository's code (MIT).
+
+- FBNeo libretro core: license declared in its .info as "Non-commercial".
+  Upstream source: https://github.com/libretro/FBNeo
+  Frozen revision: GIT6bb3167
+- RetroArch (the frontend that loads the core) is GPLv3 and is NOT distributed
+  here; users install it separately.
+
+The cores are provided so every machine in a netplay group runs the exact same
+core revision and sha256. Redistribution is for non-commercial use only. Source
+for the frozen revision is offered at the upstream repository above.
+
+| sha256 | asset |
+|---|---|
+| 6472c6312fe6ad49a8001efabbdc4d2b542848a7c964d0a082cd736e01e8a4eb | fbneo_libretro-macos-arm64.dylib |
+| a154a08d0f97ff1c66e6ec22a5c209854f31eb2ed7d831b2cb4c0101d48a2448 | fbneo_libretro-linux-x86_64.so |
+| 0a92f3b61dba68b34df0a93afe1b24b98debb3c25dfe63bf21c02034fdfa1179 | fbneo_libretro-windows-x86_64.dll |
+
+Nothing here is a ROM. ROMs are never distributed.

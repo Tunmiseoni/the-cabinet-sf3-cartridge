@@ -1,0 +1,117 @@
+name: Release
+
+# Tag vX.Y.Z (matching `version` in cartridge.toml) to build every platform, pack the cartridge,
+# sign it with the publisher key from GitHub Secrets and attach it to a draft GitHub Release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CABINET_REPO: https://github.com/Tunmiseoni/the-cabinet
+  CABINET_REV: d216df98474035c4105c63308eed21a983a5cac8
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+            exe: sf3-cart
+          - os: macos-latest
+            platform: macos-aarch64
+            exe: sf3-cart
+          - os: windows-latest
+            platform: windows-x86_64
+            exe: sf3-cart.exe
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build
+        run: cargo build --release --locked -p sf3-cart
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sf3-cart-${{ matrix.platform }}
+          path: target/release/${{ matrix.exe }}
+          if-no-files-found: error
+
+  release:
+    name: pack, sign and draft the release
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sf3-cart-*
+          path: builds
+
+      - name: Install cabinet-pack
+        run: cargo install --locked --git "$CABINET_REPO" --rev "$CABINET_REV" cabinet-cartridge --bin cabinet-pack
+
+      - name: Check the tag matches the manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' cartridge.toml | head -n 1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match cartridge.toml version $version" >&2
+            exit 1
+          fi
+
+      - name: Pack and sign
+        env:
+          CABINET_PUBLISHER_KEY: ${{ secrets.CABINET_PUBLISHER_KEY }}
+          CABINET_PACK_KEY_PASSWORD: ${{ secrets.CABINET_PACK_KEY_PASSWORD }}
+        run: |
+          if [ -z "$CABINET_PUBLISHER_KEY" ]; then
+            echo "the CABINET_PUBLISHER_KEY secret is not set" >&2
+            exit 1
+          fi
+          key="$RUNNER_TEMP/publisher.key"
+          umask 077
+          printf '%s\n' "$CABINET_PUBLISHER_KEY" > "$key"
+          for platform in linux-x86_64 macos-aarch64 windows-x86_64; do
+            mkdir -p "bins/$platform"
+            cp builds/sf3-cart-$platform/* "bins/$platform/"
+          done
+          version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' cartridge.toml | head -n 1)"
+          scripts/pack.sh --bins bins --out "sf3-$version.cart" --key "$key"
+          rm -f "$key"
+
+      - name: Draft the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" sf3-*.cart \
+            --draft \
+            --title "SF3 cartridge $GITHUB_REF_NAME" \
+            --notes "Signed SF3 cartridge for The Cabinet. Add it in The Cabinet, or let it arrive on the shelf from a friend."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sf3-cartridge
+          path: sf3-*.cart
+          if-no-files-found: error

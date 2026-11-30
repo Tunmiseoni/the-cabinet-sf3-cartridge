@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CABINET_REPO: https://github.com/Tunmiseoni/the-cabinet
+  CABINET_REV: d216df98474035c4105c63308eed21a983a5cac8
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+            exe: sf3-cart
+          - os: macos-latest
+            platform: macos-aarch64
+            exe: sf3-cart
+          - os: windows-latest
+            platform: windows-x86_64
+            exe: sf3-cart.exe
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked -p sf3-cart
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sf3-cart-${{ matrix.platform }}
+          path: target/release/${{ matrix.exe }}
+          if-no-files-found: error
+
+  pack:
+    name: pack (unsigned)
+    needs: check
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sf3-cart-*
+          path: builds
+
+      - name: Install cabinet-pack
+        run: cargo install --locked --git "$CABINET_REPO" --rev "$CABINET_REV" cabinet-cartridge --bin cabinet-pack
+
+      - name: Pack
+        run: |
+          for platform in linux-x86_64 macos-aarch64 windows-x86_64; do
+            mkdir -p "bins/$platform"
+            cp builds/sf3-cart-$platform/* "bins/$platform/"
+          done
+          scripts/pack.sh --bins bins --out sf3-unsigned.cart
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sf3-unsigned-cartridge
+          path: sf3-unsigned.cart
+          if-no-files-found: error

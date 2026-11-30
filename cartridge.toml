@@ -1,0 +1,99 @@
+format      = 1
+id          = "sf3"
+version     = "0.1.0"
+title       = "Street Fighter III: 3rd Strike"
+description = "RetroArch FBNeo netplay with sets, a waiting queue and automatic rotation."
+min_cabinet = "2.0.0"
+platforms   = ["macos-aarch64", "linux-x86_64", "windows-x86_64"]
+
+[room]
+max_members = 8
+late_join   = "always"
+
+[programs.sf3.run]
+macos-aarch64  = "files/macos-aarch64/sf3-cart"
+linux-x86_64   = "files/linux-x86_64/sf3-cart"
+windows-x86_64 = "files/windows-x86_64/sf3-cart.exe"
+
+[lifecycle.session]
+program = "sf3"
+args    = ["--core", "${asset:fbneo-core}"]
+
+[lifecycle.uninstall]
+program = "sf3"
+args    = ["uninstall", "${data}"]
+
+[[assets]]
+id = "fbneo-core"
+
+[assets.download.macos-aarch64]
+url    = "https://github.com/Tunmiseoni/the-cabinet-sf3-cartridge/releases/download/cores-v1/fbneo_libretro-macos-arm64.dylib"
+sha256 = "6472c6312fe6ad49a8001efabbdc4d2b542848a7c964d0a082cd736e01e8a4eb"
+
+[assets.download.linux-x86_64]
+url    = "https://github.com/Tunmiseoni/the-cabinet-sf3-cartridge/releases/download/cores-v1/fbneo_libretro-linux-x86_64.so"
+sha256 = "a154a08d0f97ff1c66e6ec22a5c209854f31eb2ed7d831b2cb4c0101d48a2448"
+
+[assets.download.windows-x86_64]
+url    = "https://github.com/Tunmiseoni/the-cabinet-sf3-cartridge/releases/download/cores-v1/fbneo_libretro-windows-x86_64.dll"
+sha256 = "0a92f3b61dba68b34df0a93afe1b24b98debb3c25dfe63bf21c02034fdfa1179"
+
+[[checks]]
+label   = "SF3 ROM"
+path    = "${setting:rom_dir}/sfiii3nr1.zip"
+sha256  = "4ed142c90fc1a4632d20600d2f5b46caac813422caab62cce3fa9f85ee5cc4dc"
+message = "Your sfiii3nr1.zip differs from the group's copy; netplay would desync with it."
+
+[[settings]]
+key      = "rom_dir"
+label    = "ROM folder"
+type     = "dir"
+required = true
+
+[[settings]]
+key      = "retroarch"
+label    = "RetroArch"
+type     = "file"
+required = true
+detect   = "retroarch"
+
+[[settings]]
+key     = "first_to"
+label   = "Set length when hosting (first to N games, default 2)"
+type    = "choice"
+options = ["1", "2", "3", "4", "5"]
+
+[[settings]]
+key     = "host_seat"
+label   = "When hosting, play as (default Player 1)"
+type    = "choice"
+options = ["Player 1", "Player 2", "Spectate"]
+
+[[settings]]
+key     = "socd"
+label   = "Left + right / up + down (SOCD, default Simultaneous Neutral)"
+type    = "choice"
+options = [
+    "Simultaneous Neutral",
+    "Last Input Priority (8 Way)",
+    "Last Input Priority (4 Way)",
+    "First Input Priority",
+    "Up Priority",
+    "Down Priority",
+    "Disabled",
+]
+
+[[settings]]
+key   = "netplay_port"
+label = "Netplay port (default 55435)"
+type  = "string"
+
+[[settings]]
+key   = "spectator_sound"
+label = "Hear the game while spectating"
+type  = "bool"
+
+[[settings]]
+key   = "isolated_config"
+label = "Ignore my own RetroArch settings"
+type  = "bool"
