@@ -13,7 +13,7 @@ permissions:
 
 env:
   CABINET_REPO: https://github.com/Tunmiseoni/the-cabinet
-  CABINET_REV: d216df98474035c4105c63308eed21a983a5cac8
+  CABINET_REV: 178d12a5bd8440ff8173802a34da4623b91a1dcd
 
 jobs:
   build:

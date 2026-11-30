@@ -80,7 +80,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 [[package]]
 name = "cabinet-cartridge"
 version = "0.1.0"
-source = "git+https://github.com/Tunmiseoni/the-cabinet?rev=d216df98474035c4105c63308eed21a983a5cac8#d216df98474035c4105c63308eed21a983a5cac8"
+source = "git+https://github.com/Tunmiseoni/the-cabinet?rev=178d12a5bd8440ff8173802a34da4623b91a1dcd#178d12a5bd8440ff8173802a34da4623b91a1dcd"
 dependencies = [
  "minisign",
  "minisign-verify",
