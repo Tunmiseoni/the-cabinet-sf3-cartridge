@@ -85,7 +85,7 @@ impl NetplayTracker {
         }
 
         if let Some(rest) = message.strip_prefix("You have joined as player ") {
-            if let Ok(player) = rest.trim().parse::<u8>() {
+            if let Some(player) = rest.split_whitespace().next().and_then(|t| t.parse().ok()) {
                 self.set_self_player(Some(player));
                 self.set_connection(NetplayConnection::Connected);
                 self.push_event(at_ms, "joined", message);
@@ -426,6 +426,17 @@ mod tests {
 
         assert!(tracker.feed(Role::Spectator, "[INFO] [Netplay] Netplay disconnected"));
         assert_eq!(tracker.info().connection, NetplayConnection::Disconnected);
+    }
+
+    #[test]
+    fn a_client_reads_its_slot_from_the_line_with_the_ping() {
+        let mut tracker = new_tracker();
+        tracker.feed(Role::P2, "[INFO] [Netplay] Connected to: \"host\"");
+        assert!(tracker.feed(
+            Role::P2,
+            "[INFO] [Netplay] You have joined as player 3 (ping: 18 ms)"
+        ));
+        assert_eq!(tracker.info().self_player, Some(3));
     }
 
     #[test]

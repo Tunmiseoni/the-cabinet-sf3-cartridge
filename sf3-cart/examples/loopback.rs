@@ -98,6 +98,67 @@ fn send(stdin: &mut ChildStdin, message: &ToProgram) {
     let _ = stdin.flush();
 }
 
+struct Launch {
+    program: PathBuf,
+    core: String,
+    run: PathBuf,
+    members: Vec<Member>,
+    settings: Map<String, Value>,
+}
+
+impl Launch {
+    fn start(&self, index: usize, events: &mpsc::Sender<Event>) -> Instance {
+        let member = &self.members[index];
+        let log = std::fs::File::create(self.run.join(format!("{}.log", member.name)))
+            .expect("create the log");
+        let mut child = Command::new(&self.program)
+            .arg("--core")
+            .arg(&self.core)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::from(log))
+            .spawn()
+            .expect("start sf3-cart");
+        let mut stdin = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let tx = events.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if let Line::Message(message) = decode::<FromProgram>(&line) {
+                    let _ = tx.send(Event::Out(index, message));
+                }
+            }
+            let _ = tx.send(Event::Exited(index));
+        });
+        send(
+            &mut stdin,
+            &ToProgram::SessionStart(SessionStart {
+                role: if index == 0 { Role::Host } else { Role::Member },
+                me: Me {
+                    id: member.id.clone(),
+                    name: member.name.clone(),
+                },
+                host: self.members[0].id.clone(),
+                members: self.members.clone(),
+                service: None,
+                settings: self.settings.clone(),
+                paths: Paths {
+                    cartridge: self.run.display().to_string(),
+                    data: self.run.join("data").display().to_string(),
+                },
+                platform: Platform::current().expect("a supported platform"),
+            }),
+        );
+        Instance {
+            name: member.name.clone(),
+            id: member.id.clone(),
+            child,
+            stdin,
+            ui: Vec::new(),
+        }
+    }
+}
+
 /// `sf3-cart` beside this example: examples build into `target/<profile>/examples/`, the
 /// program into `target/<profile>/`.
 fn sf3_cart_program() -> PathBuf {
@@ -155,60 +216,13 @@ fn main() {
     let started = Instant::now();
     println!("run folder: {}", run.display());
     let (events, inbox) = mpsc::channel();
-    let mut instances: Vec<Instance> = Vec::new();
-    for (index, member) in members.iter().enumerate() {
-        if index > 0 {
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        let log = std::fs::File::create(run.join(format!("{}.log", member.name)))
-            .expect("create the log");
-        let mut child = Command::new(&program)
-            .arg("--core")
-            .arg(&options.core)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::from(log))
-            .spawn()
-            .expect("start sf3-cart");
-        let mut stdin = child.stdin.take().unwrap();
-        let stdout = child.stdout.take().unwrap();
-        let tx = events.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if let Line::Message(message) = decode::<FromProgram>(&line) {
-                    let _ = tx.send(Event::Out(index, message));
-                }
-            }
-            let _ = tx.send(Event::Exited(index));
-        });
-        send(
-            &mut stdin,
-            &ToProgram::SessionStart(SessionStart {
-                role: if index == 0 { Role::Host } else { Role::Member },
-                me: Me {
-                    id: member.id.clone(),
-                    name: member.name.clone(),
-                },
-                host: members[0].id.clone(),
-                members: members.clone(),
-                service: None,
-                settings: settings.clone(),
-                paths: Paths {
-                    cartridge: run.display().to_string(),
-                    data: run.join("data").display().to_string(),
-                },
-                platform: Platform::current().expect("a supported platform"),
-            }),
-        );
-        println!("{} started {}", stamp(started), member.name);
-        instances.push(Instance {
-            name: member.name.clone(),
-            id: member.id.clone(),
-            child,
-            stdin,
-            ui: Vec::new(),
-        });
-    }
+    let launch = Launch {
+        program,
+        core: options.core.clone(),
+        run: run.clone(),
+        members: members.clone(),
+        settings,
+    };
     let tx = events.clone();
     std::thread::spawn(move || {
         let mut line = String::new();
@@ -217,11 +231,39 @@ fn main() {
     });
     println!("press Enter to stop everyone");
 
-    let mut alive = instances.len();
+    let mut instances: Vec<Instance> = Vec::new();
+    let mut last_public: Vec<Value> = Vec::new();
+    let mut next_start = Instant::now();
+    let mut alive = 0;
     let mut stopping = false;
-    let mut last_public: Vec<Value> = vec![Value::Null; instances.len()];
-    while alive > 0 {
-        let Ok(event) = inbox.recv() else { break };
+    loop {
+        if !stopping && instances.len() < members.len() && Instant::now() >= next_start {
+            let mut instance = launch.start(instances.len(), &events);
+            println!("{} started {}", stamp(started), instance.name);
+            for (other, public) in last_public.iter().enumerate() {
+                if !public.is_null() {
+                    send(
+                        &mut instance.stdin,
+                        &ToProgram::MemberState {
+                            member_id: instances[other].id.clone(),
+                            state: public.clone(),
+                        },
+                    );
+                }
+            }
+            instances.push(instance);
+            last_public.push(Value::Null);
+            alive += 1;
+            next_start = Instant::now() + Duration::from_secs(3);
+        }
+        if alive == 0 && (stopping || instances.len() == members.len()) {
+            break;
+        }
+        let event = match inbox.recv_timeout(Duration::from_millis(200)) {
+            Ok(event) => event,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         match event {
             Event::Enter if !stopping => {
                 stopping = true;

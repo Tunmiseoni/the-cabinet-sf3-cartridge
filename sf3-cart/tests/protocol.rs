@@ -314,7 +314,10 @@ fn a_missing_rom_is_reported_to_the_cabinet() {
 #[test]
 fn a_member_given_player_three_steps_out_to_spectate() {
     let scratch = Scratch::new("player-three");
-    let retroarch = scratch.fake_retroarch(&["[INFO] [Netplay] You have joined as player 3"]);
+    let retroarch = scratch.fake_retroarch(&[
+        "[INFO] [Netplay] Connected to: \"player-one\"",
+        "[INFO] [Netplay] You have joined as player 3 (ping: 18 ms)",
+    ]);
     let mut program = Program::start(&scratch, &start(&scratch, Role::Member, "n3", &retroarch));
     program.send(&ToProgram::MemberState {
         member_id: "n1".to_string(),
