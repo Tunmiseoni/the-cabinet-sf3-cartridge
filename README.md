@@ -35,6 +35,7 @@ lobby as `state.public`, and every member receives it as `member.state`.
 | `sf3-cart/src/lobby.rs`, `rotation.rs` | the host's lobby state and the rotation each machine acts on |
 | `sf3-cart/src/ui.rs` | the widgets |
 | `scripts/pack.sh` | packs the `.cart` |
+| `scripts/clean.sh` | removes build output (`target`, packed `.cart` files) |
 
 `sf3-cart` depends on `cabinet-cartridge` from The Cabinet's repository (the protocol types),
 pinned to a commit in `sf3-cart/Cargo.toml`; the workflows install `cabinet-pack` from the same
