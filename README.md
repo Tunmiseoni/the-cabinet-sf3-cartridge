@@ -35,7 +35,6 @@ lobby as `state.public`, and every member receives it as `member.state`.
 | `sf3-cart/src/lobby.rs`, `rotation.rs` | the host's lobby state and the rotation each machine acts on |
 | `sf3-cart/src/ui.rs` | the widgets |
 | `sf3-cart/src/mute.rs` | follows RetroArch's mute state through seat changes |
-| `core/` | the SOCD patch to the FBNeo core, its test and build script |
 | `scripts/pack.sh` | packs the `.cart` |
 | `scripts/clean.sh` | removes build output (`target`, packed `.cart` files) |
 
@@ -88,15 +87,6 @@ platform, sign the cartridge with the publisher key held in the `CABINET_PUBLISH
 The cartridge downloads a frozen FBNeo libretro core (revision `GIT6bb3167`) from this
 repository's `cores-v1` release, so every machine in a group runs the same build. See
 [`CORE-NOTICE.txt`](CORE-NOTICE.txt) for its licence.
-
-`core/` holds the one change this cartridge makes to the FBNeo libretro core: in Simultaneous
-Neutral, left + right and up + down held together are neutral, with no memory of earlier frames
-(stock FBNeo also blanks a direction that flips to its opposite between two frames).
-`core/socd-neutral.patch` is the change against libretro/FBNeo `6bb3167`, `core/socd_test.cpp`
-checks the rule on every combination of both players' directions over two frames, and
-`core/build.sh OUT_DIR` fetches FBNeo, checks the test fails on the stock code and passes on the
-patched code, and builds the core for this machine. The `Core` workflow (run by hand) builds all
-three platforms. FBNeo's license requires modified source to be public; this folder is that.
 
 ## Licence
 
