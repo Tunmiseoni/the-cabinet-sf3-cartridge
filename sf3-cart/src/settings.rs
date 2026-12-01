@@ -3,18 +3,6 @@ use crate::retroarch::Options;
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 
-/// The SOCD choices as the cartridge's settings screen shows them, with the FBNeo preset each
-/// one selects.
-pub const SOCD_CHOICES: [(&str, &str); 7] = [
-    ("Simultaneous Neutral", "neutral"),
-    ("Last Input Priority (8 Way)", "last8"),
-    ("Last Input Priority (4 Way)", "last4"),
-    ("First Input Priority", "first"),
-    ("Up Priority", "up"),
-    ("Down Priority", "down"),
-    ("Disabled", "disabled"),
-];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostSeat {
     Player(u8),
@@ -57,14 +45,6 @@ impl Settings {
             Some("Spectate") => HostSeat::Spectate,
             Some(other) => return Err(format!("unknown host seat \"{other}\"").into()),
         };
-        let socd = match text(settings, "socd") {
-            None => "neutral",
-            Some(label) => SOCD_CHOICES
-                .iter()
-                .find(|(choice, _)| *choice == label)
-                .map(|(_, preset)| *preset)
-                .ok_or_else(|| format!("unknown SOCD choice \"{label}\""))?,
-        };
         let port = match text(settings, "netplay_port") {
             Some(value) => value
                 .parse::<u16>()
@@ -77,7 +57,6 @@ impl Settings {
             port,
             mute_spectators: !flag(settings, "spectator_sound"),
             isolated_config: flag(settings, "isolated_config"),
-            socd: socd.to_string(),
             ..Options::default()
         };
         if let Some(program) = text(settings, "retroarch") {
@@ -110,7 +89,6 @@ mod tests {
         assert_eq!(settings.options.port, 55435);
         assert!(settings.options.mute_spectators);
         assert!(!settings.options.isolated_config);
-        assert_eq!(settings.options.socd, "neutral");
     }
 
     #[test]
@@ -120,7 +98,6 @@ mod tests {
             "retroarch": "/opt/retroarch",
             "first_to": "3",
             "host_seat": "Spectate",
-            "socd": "Last Input Priority (8 Way)",
             "netplay_port": "55500",
             "spectator_sound": true,
             "isolated_config": true,
@@ -129,7 +106,6 @@ mod tests {
         assert_eq!(settings.options.program, PathBuf::from("/opt/retroarch"));
         assert_eq!(settings.first_to, 3);
         assert_eq!(settings.host_seat, HostSeat::Spectate);
-        assert_eq!(settings.options.socd, "last8");
         assert_eq!(settings.options.port, 55500);
         assert!(!settings.options.mute_spectators);
         assert!(settings.options.isolated_config);
@@ -141,7 +117,6 @@ mod tests {
         for (key, value) in [
             ("first_to", "lots"),
             ("host_seat", "Player 3"),
-            ("socd", "Sideways"),
             ("netplay_port", "0"),
         ] {
             let mut settings = map(json!({"rom_dir": "/roms"}));

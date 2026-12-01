@@ -54,7 +54,6 @@ pub(super) fn provider(scratch: &Scratch) -> RetroArch {
         core_dir: None,
         input: crate::retroarch::RetroArchInput::default(),
         input_enabled: true,
-        socd: "neutral".to_string(),
     }
 }
 

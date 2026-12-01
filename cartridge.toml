@@ -70,20 +70,6 @@ type    = "choice"
 options = ["Player 1", "Player 2", "Spectate"]
 
 [[settings]]
-key     = "socd"
-label   = "Left + right / up + down (SOCD, default Simultaneous Neutral)"
-type    = "choice"
-options = [
-    "Simultaneous Neutral",
-    "Last Input Priority (8 Way)",
-    "Last Input Priority (4 Way)",
-    "First Input Priority",
-    "Up Priority",
-    "Down Priority",
-    "Disabled",
-]
-
-[[settings]]
 key   = "netplay_port"
 label = "Netplay port (default 55435)"
 type  = "string"

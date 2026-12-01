@@ -49,10 +49,12 @@ commit.
 | RetroArch | the RetroArch program (found automatically when installed in the usual place) |
 | Set length when hosting | first to N games (default 2) |
 | When hosting, play as | Player 1 (default), Player 2 or Spectate |
-| SOCD | left + right / up + down handling (default Simultaneous Neutral) |
 | Netplay port | default 55435 |
 | Hear the game while spectating | spectators are muted unless set |
 | Ignore my own RetroArch settings | start from a clean RetroArch config |
+
+Left + right and up + down (SOCD) are not a setting: every machine uses Simultaneous Neutral, because
+the core resolves both players' input on each machine and different rules would desync.
 
 The keyboard preset is fixed for now: arrows on `space`/`a`/`s`/`d`, punches `u`/`i`/`o`,
 kicks `j`/`k`/`l`, start `num1`, coin `num5`.

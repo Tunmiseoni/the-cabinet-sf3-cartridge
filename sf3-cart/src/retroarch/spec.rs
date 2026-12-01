@@ -54,26 +54,9 @@ pub(super) fn core_options_path(overrides_dir: &Path, role: Role) -> PathBuf {
     overrides_dir.join(role.key()).join("core-options.cfg")
 }
 
-/// FBNeo's `fbneo-socd` value for each Cabinet SOCD preset, in the core's own order. The core
-/// defaults to `last8`; Cabinet defaults to Simultaneous Neutral.
-pub(super) const SOCD_PRESETS: [(&str, &str); 7] = [
-    ("disabled", "0"),
-    ("neutral", "1"),
-    ("last4", "2"),
-    ("last8", "3"),
-    ("first", "4"),
-    ("up", "5"),
-    ("down", "6"),
-];
-
-/// Unknown ids fall back to Simultaneous Neutral rather than failing the launch.
-fn socd_value(preset: &str) -> &'static str {
-    SOCD_PRESETS
-        .iter()
-        .find(|(id, _)| *id == preset)
-        .map(|(_, value)| *value)
-        .unwrap_or("1")
-}
+/// FBNeo's `fbneo-socd` value for Simultaneous Neutral, the one rule for every machine: the core
+/// resolves both players' input on each machine, so different values would desync.
+const SOCD_NEUTRAL: &str = "1";
 
 /// The `key = "value"` name of a config line, ignoring comments and blanks.
 fn line_key(line: &str) -> Option<&str> {
@@ -104,7 +87,7 @@ fn write_core_options(
     if let (Some(path), Some(_)) = (source.as_deref(), raw.as_deref()) {
         log::debug!(target: "retroarch", "core options merged from {}", path.display());
     }
-    let content = merge_core_options(raw.as_deref(), socd_value(&provider.socd));
+    let content = merge_core_options(raw.as_deref());
 
     let path = core_options_path(&provider.overrides_dir, role);
     std::fs::write(&path, &content)
@@ -115,8 +98,8 @@ fn write_core_options(
 
 /// Put the SOCD pin ahead of the player's own options, dropping their `fbneo-socd` so the pin is
 /// the first (and only) match RetroArch's config reader finds.
-fn merge_core_options(source: Option<&str>, value: &str) -> String {
-    let mut content = format!("fbneo-socd = \"{value}\"\n");
+fn merge_core_options(source: Option<&str>) -> String {
+    let mut content = format!("fbneo-socd = \"{SOCD_NEUTRAL}\"\n");
     if let Some(raw) = source {
         for line in raw.lines() {
             if line_key(line) == Some("fbneo-socd") {
@@ -1042,15 +1025,6 @@ mod tests {
     }
 
     #[test]
-    fn socd_presets_map_to_the_core_values() {
-        for (preset, value) in SOCD_PRESETS {
-            assert_eq!(socd_value(preset), value, "preset {preset}");
-        }
-        assert_eq!(socd_value("neutral"), "1");
-        assert_eq!(socd_value("bogus"), "1");
-    }
-
-    #[test]
     fn a_session_points_retroarch_at_our_core_options_and_pins_simultaneous_neutral() {
         let scratch = Scratch::new("socd-default");
         let rom = scratch.rom();
@@ -1068,16 +1042,15 @@ mod tests {
     }
 
     #[test]
-    fn the_socd_preset_reaches_every_role_and_follows_the_config() {
+    fn simultaneous_neutral_reaches_every_role() {
         let scratch = Scratch::new("socd-roles");
         let rom = scratch.rom();
-        let mut provider = provider(&scratch);
-        provider.socd = "up".to_string();
+        let provider = provider(&scratch);
         for role in [Role::P1, Role::P2, Role::Spectator] {
             provider.spec(&request(role, &rom, "100.64.0.2")).unwrap();
             let content = core_options(&provider, role);
             assert!(
-                content.starts_with("fbneo-socd = \"5\"\n"),
+                content.starts_with("fbneo-socd = \"1\"\n"),
                 "wrong socd for {role:?}: {content}"
             );
         }
@@ -1085,17 +1058,14 @@ mod tests {
 
     #[test]
     fn merging_keeps_the_players_options_and_replaces_their_socd() {
-        let merged = merge_core_options(
-            Some(
-                "fbneo-samplerate = \"48000\"\nfbneo-socd = \"3\"\nfbneo-hiscores = \"enabled\"\n",
-            ),
-            "1",
-        );
+        let merged = merge_core_options(Some(
+            "fbneo-samplerate = \"48000\"\nfbneo-socd = \"3\"\nfbneo-hiscores = \"enabled\"\n",
+        ));
         assert_eq!(
             merged,
             "fbneo-socd = \"1\"\nfbneo-samplerate = \"48000\"\nfbneo-hiscores = \"enabled\"\n"
         );
-        assert_eq!(merge_core_options(None, "4"), "fbneo-socd = \"4\"\n");
+        assert_eq!(merge_core_options(None), "fbneo-socd = \"1\"\n");
     }
 
     #[test]

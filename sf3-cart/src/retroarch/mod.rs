@@ -136,7 +136,6 @@ pub struct Options {
     pub command_port: u16,
     pub mute_spectators: bool,
     pub isolated_config: bool,
-    pub socd: String,
 }
 
 impl Default for Options {
@@ -147,7 +146,6 @@ impl Default for Options {
             command_port: 0,
             mute_spectators: true,
             isolated_config: false,
-            socd: "neutral".to_string(),
         }
     }
 }
@@ -166,7 +164,6 @@ pub struct RetroArch {
     core_dir: Option<PathBuf>,
     input: RetroArchInput,
     input_enabled: bool,
-    socd: String,
 }
 
 impl RetroArch {
@@ -194,7 +191,6 @@ impl RetroArch {
             core_dir,
             input: RetroArchInput::default(),
             input_enabled: true,
-            socd: options.socd.clone(),
         }
     }
 
