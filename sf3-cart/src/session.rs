@@ -247,6 +247,11 @@ impl<W: Write> Session<W> {
         };
         let lobby = (start.role == CabinetRole::Host)
             .then(|| Lobby::new(own_nick.clone(), first_to, host_seat));
+        let tracker = if start.role == CabinetRole::Host {
+            NetplayTracker::hosted_by(&own_nick)
+        } else {
+            NetplayTracker::new()
+        };
         Self {
             out,
             settings,
@@ -255,7 +260,7 @@ impl<W: Write> Session<W> {
             instance,
             retroarch,
             emulator: None,
-            tracker: NetplayTracker::new(),
+            tracker,
             current_slot: None,
             mute,
             lobby,
@@ -414,7 +419,6 @@ impl<W: Write> Session<W> {
         match retroarch::command::toggle_game_watch(self.retroarch.command_port()) {
             Ok(()) => {
                 self.current_slot = None;
-                self.status = "Watching — you're in the queue".to_string();
                 self.follow_seat();
             }
             Err(err) => log::warn!("cannot step out of player {slot}: {err}"),
@@ -424,6 +428,7 @@ impl<W: Write> Session<W> {
     fn follow_seat(&mut self) {
         self.mute
             .follow_seat(self.current_slot, self.retroarch.command_port());
+        self.status = seat_status(self.is_host(), self.current_slot);
     }
 
     fn on_member_state(&mut self, member_id: &str, state: &Value) {
@@ -699,6 +704,15 @@ impl<W: Write> Session<W> {
     }
 }
 
+/// The status line once a session is under way: where this member sits now.
+fn seat_status(is_host: bool, slot: Option<u8>) -> String {
+    match (is_host, slot) {
+        (true, Some(slot)) => format!("Hosting as player {slot}"),
+        (false, Some(slot)) => format!("Playing as player {slot}"),
+        (_, None) => "Watching — you're in the queue".to_string(),
+    }
+}
+
 /// Read the Cabinet's events on a thread, so the session loop can also wait on RetroArch's
 /// output and its own tick.
 pub(crate) fn spawn_reader(
@@ -751,6 +765,14 @@ mod tests {
             name: name.to_string(),
             address: "127.0.0.1".to_string(),
         }
+    }
+
+    #[test]
+    fn the_status_follows_the_seat() {
+        assert_eq!(seat_status(true, Some(1)), "Hosting as player 1");
+        assert_eq!(seat_status(false, Some(2)), "Playing as player 2");
+        assert_eq!(seat_status(true, None), "Watching — you're in the queue");
+        assert_eq!(seat_status(false, None), "Watching — you're in the queue");
     }
 
     #[test]

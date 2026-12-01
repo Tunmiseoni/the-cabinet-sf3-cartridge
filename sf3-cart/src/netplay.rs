@@ -57,11 +57,21 @@ impl NetplayInfo {
 pub struct NetplayTracker {
     info: NetplayInfo,
     dirty: bool,
+    own_nick: Option<String>,
 }
 
 impl NetplayTracker {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The host's tracker: the host is not a connection, so its own step-out is the only way it
+    /// enters the waiting list, at the back like any other loser.
+    pub fn hosted_by(nick: &str) -> Self {
+        Self {
+            own_nick: Some(nick.to_string()),
+            ..Self::default()
+        }
     }
 
     pub fn info(&self) -> &NetplayInfo {
@@ -87,6 +97,9 @@ impl NetplayTracker {
         if let Some(rest) = message.strip_prefix("You have joined as player ") {
             if let Some(player) = rest.split_whitespace().next().and_then(|t| t.parse().ok()) {
                 self.set_self_player(Some(player));
+                if let Some(own) = self.own_nick.clone() {
+                    self.dequeue_waiting(&own);
+                }
                 self.set_connection(NetplayConnection::Connected);
                 self.push_event(at_ms, "joined", message);
                 return;
@@ -148,6 +161,9 @@ impl NetplayTracker {
             // still-connected spectator as disconnected. A real session end logs
             // `Netplay disconnected`, which does the full clear.
             self.set_self_player(None);
+            if let Some(own) = self.own_nick.clone() {
+                self.enqueue_waiting(&own);
+            }
             self.push_event(at_ms, "left", message);
             return;
         }
@@ -555,6 +571,34 @@ mod tests {
         assert_eq!(tracker.info().connection, NetplayConnection::Connected);
         assert_eq!(tracker.info().connections, vec!["watcher-a", "watcher-b"]);
         assert_eq!(tracker.info().waiting, vec!["watcher-a", "watcher-b"]);
+    }
+
+    #[test]
+    fn a_host_that_steps_out_waits_behind_the_spectators_and_leaves_the_queue_on_stepping_in() {
+        let mut tracker = NetplayTracker::hosted_by("player-one");
+        tracker.feed(Role::P1, "[INFO] [Netplay] You have joined as player 1");
+        tracker.feed(
+            Role::P1,
+            "[INFO] [Netplay] Got connection from: \"watcher-a\"",
+        );
+        assert!(tracker.feed(Role::P1, "[INFO] [Netplay] You have left the game"));
+        assert_eq!(tracker.info().waiting, vec!["watcher-a", "player-one"]);
+        assert!(tracker.feed(
+            Role::P1,
+            "[INFO] [Netplay] watcher-a has joined as player 1 (ping: 5 ms)"
+        ));
+        assert_eq!(tracker.info().waiting, vec!["player-one"]);
+        assert!(tracker.feed(Role::P1, "[INFO] [Netplay] You have joined as player 2"));
+        assert_eq!(tracker.info().self_player, Some(2));
+        assert!(tracker.info().waiting.is_empty());
+    }
+
+    #[test]
+    fn a_member_tracker_never_queues_itself() {
+        let mut tracker = new_tracker();
+        tracker.feed(Role::P2, "[INFO] [Netplay] You have joined as player 2");
+        tracker.feed(Role::P2, "[INFO] [Netplay] You have left the game");
+        assert!(tracker.info().waiting.is_empty());
     }
 
     #[test]

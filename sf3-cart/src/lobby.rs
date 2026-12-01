@@ -156,7 +156,7 @@ impl Lobby {
             seats.set(player.player, Some(player.nick.clone()));
         }
         for nick in &info.waiting {
-            if nick != &own_nick && seats.slot_of(nick).is_none() {
+            if seats.slot_of(nick).is_none() {
                 seats.enqueue(nick.clone());
             }
         }
@@ -334,6 +334,20 @@ mod tests {
         info.connections = vec!["player-two".into(), "watcher-a".into()];
         lobby.observe_netplay(&info);
         assert_eq!(lobby.queue, vec!["watcher-a", "player-two"]);
+    }
+
+    #[test]
+    fn a_host_that_stepped_out_is_queued_and_rotates_back_in() {
+        let mut lobby = lobby();
+        lobby.observe_netplay(&info(
+            None,
+            &[("player-two", 1), ("player-three", 2)],
+            &["player-one"],
+        ));
+        assert_eq!(lobby.queue, vec!["player-one"]);
+        let rotation = lobby.announce_rotation(1).unwrap();
+        assert_eq!(rotation.loser_slot, 2);
+        assert_eq!(rotation.incoming.as_deref(), Some("player-one"));
     }
 
     #[test]
