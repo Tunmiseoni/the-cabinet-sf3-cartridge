@@ -15,7 +15,7 @@ name = "sf3-cart"
 path = "src/main.rs"
 
 [dependencies]
-cabinet-cartridge = { git = "https://github.com/Tunmiseoni/the-cabinet", rev = "178d12a5bd8440ff8173802a34da4623b91a1dcd" }
+cabinet-cartridge = { git = "https://github.com/Tunmiseoni/the-cabinet", rev = "37f87765db1a10bfa0370e4b0414bc5dcad68592" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

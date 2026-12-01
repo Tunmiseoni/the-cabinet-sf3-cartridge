@@ -1,6 +1,6 @@
 format      = 1
 id          = "sf3"
-version     = "0.1.0"
+version     = "0.1.1"
 title       = "Street Fighter III: 3rd Strike"
 description = "RetroArch FBNeo netplay with sets, a waiting queue and automatic rotation."
 min_cabinet = "2.0.0"
@@ -9,6 +9,11 @@ platforms   = ["macos-aarch64", "linux-x86_64", "windows-x86_64"]
 [room]
 max_members = 8
 late_join   = "always"
+
+[look]
+label      = ["#e2553b", "#ffb02e"]
+marquee    = ["#ff4d3a", "#ff9a3a"]
+room_style = "versus"
 
 [programs.sf3.run]
 macos-aarch64  = "files/macos-aarch64/sf3-cart"
