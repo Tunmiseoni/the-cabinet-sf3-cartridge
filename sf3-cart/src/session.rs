@@ -209,6 +209,9 @@ pub(crate) struct Session<W: Write> {
     rotation: RotationState,
     member_nicks: BTreeMap<String, String>,
     waiting_since: Instant,
+    join_attempts: u8,
+    join_failed: bool,
+    retry_at: Option<Instant>,
     status: String,
     published: Option<(Value, Vec<Widget>)>,
     ticks: u64,
@@ -257,6 +260,9 @@ impl<W: Write> Session<W> {
             rotation: RotationState::default(),
             member_nicks: BTreeMap::new(),
             waiting_since: Instant::now(),
+            join_attempts: 0,
+            join_failed: false,
+            retry_at: None,
             status: "Starting RetroArch".to_string(),
             published: None,
             ticks: 0,
@@ -312,6 +318,9 @@ impl<W: Write> Session<W> {
             .spawn()
             .map_err(|err| format!("cannot start RetroArch ({}): {err}", spec.program.display()))?;
         self.emulator = Some(Emulator { child, role });
+        if role != Role::P1 {
+            self.join_attempts += 1;
+        }
         self.current_slot = if spectate { None } else { seat };
         self.status = match (role, seat, spectate) {
             (Role::P1, _, true) => "Hosting as a spectator".to_string(),
@@ -365,6 +374,9 @@ impl<W: Write> Session<W> {
             log::info!("retroarch: {line}");
         } else {
             log::debug!("retroarch: {line}");
+        }
+        if role != Role::P1 && line.contains("Failed to connect to host") {
+            self.join_failed = true;
         }
         if !self.tracker.feed(role, line) {
             return;
@@ -460,7 +472,30 @@ impl<W: Write> Session<W> {
     }
 
     fn member_tick(&mut self) -> crate::util::Result<()> {
+        if self.join_failed {
+            self.join_failed = false;
+            if self.join_attempts >= constants::JOIN_ATTEMPTS {
+                return Err(format!(
+                    "cannot reach the host's game after {} tries",
+                    self.join_attempts
+                )
+                .into());
+            }
+            log::warn!(
+                "the host's game was not reachable (try {}); trying again",
+                self.join_attempts
+            );
+            self.stop_emulator();
+            self.tracker = NetplayTracker::new();
+            self.current_slot = None;
+            self.retry_at = Some(Instant::now() + constants::JOIN_RETRY_DELAY);
+            self.status = "Waiting for the host's game to open".to_string();
+            return Ok(());
+        }
         if self.emulator.is_none() {
+            if self.retry_at.is_some_and(|at| Instant::now() < at) {
+                return Ok(());
+            }
             let waited = self.waiting_since.elapsed() >= constants::HOST_STATE_WAIT;
             if self.lobby.is_none() && !waited {
                 self.status = "Waiting for the host".to_string();
@@ -626,7 +661,9 @@ impl<W: Write> Session<W> {
                         }
                         if !launched && self.emulator.is_some() {
                             self.pipe_output(&events);
-                            self.out.say(&FromProgram::Ready {});
+                            if self.join_attempts == 1 {
+                                self.out.say(&FromProgram::Ready {});
+                            }
                         }
                     }
                 }
