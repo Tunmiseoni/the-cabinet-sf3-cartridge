@@ -1,5 +1,6 @@
 pub mod constants;
 mod lobby;
+mod mute;
 pub mod netplay;
 #[allow(dead_code)]
 pub mod results;

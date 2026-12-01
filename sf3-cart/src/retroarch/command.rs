@@ -3,6 +3,7 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::time::Duration;
 
 pub(crate) const GET_STATUS: &str = "GET_STATUS";
+pub(crate) const MUTE: &str = "MUTE";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RamRead {
@@ -65,6 +66,10 @@ pub(crate) fn request(port: u16, command: &str, timeout: Duration) -> crate::uti
 
 pub(crate) fn toggle_game_watch(port: u16) -> crate::util::Result<()> {
     send(port, netplay_game_watch())
+}
+
+pub(crate) fn toggle_mute(port: u16) -> crate::util::Result<()> {
+    send(port, MUTE)
 }
 
 pub(crate) fn read_core_ram_bytes(

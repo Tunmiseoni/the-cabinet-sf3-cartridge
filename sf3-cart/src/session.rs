@@ -1,5 +1,6 @@
 use crate::constants;
 use crate::lobby::Lobby;
+use crate::mute::Mute;
 use crate::netplay::NetplayTracker;
 use crate::results::{self, RoundWatcher};
 use crate::retroarch::{self, MatchRequest, RetroArch, Role};
@@ -203,6 +204,7 @@ pub(crate) struct Session<W: Write> {
     emulator: Option<Emulator>,
     tracker: NetplayTracker,
     current_slot: Option<u8>,
+    mute: Mute,
     lobby: Option<Lobby>,
     watcher: RoundWatcher,
     machine: SetMachine,
@@ -238,6 +240,7 @@ impl<W: Write> Session<W> {
             retroarch,
         } = prepared;
         let first_to = settings.first_to;
+        let mute = Mute::new(settings.options.mute_spectators);
         let host_seat = match settings.host_seat {
             HostSeat::Player(seat) => Some(seat),
             HostSeat::Spectate => None,
@@ -254,6 +257,7 @@ impl<W: Write> Session<W> {
             emulator: None,
             tracker: NetplayTracker::new(),
             current_slot: None,
+            mute,
             lobby,
             watcher: RoundWatcher::new(),
             machine: SetMachine::new(first_to),
@@ -322,6 +326,7 @@ impl<W: Write> Session<W> {
             self.join_attempts += 1;
         }
         self.current_slot = if spectate { None } else { seat };
+        self.mute.launched(role == Role::Spectator);
         self.status = match (role, seat, spectate) {
             (Role::P1, _, true) => "Hosting as a spectator".to_string(),
             (Role::P1, Some(seat), _) => format!("Hosting as player {seat}"),
@@ -385,7 +390,10 @@ impl<W: Write> Session<W> {
         if role != Role::P1 {
             match info.self_player {
                 Some(slot) if slot > 2 => self.step_out_of_extra_slot(slot),
-                Some(slot) => self.current_slot = Some(slot),
+                Some(slot) => {
+                    self.current_slot = Some(slot);
+                    self.follow_seat();
+                }
                 None => {}
             }
         }
@@ -407,9 +415,15 @@ impl<W: Write> Session<W> {
             Ok(()) => {
                 self.current_slot = None;
                 self.status = "Watching — you're in the queue".to_string();
+                self.follow_seat();
             }
             Err(err) => log::warn!("cannot step out of player {slot}: {err}"),
         }
+    }
+
+    fn follow_seat(&mut self) {
+        self.mute
+            .follow_seat(self.current_slot, self.retroarch.command_port());
     }
 
     fn on_member_state(&mut self, member_id: &str, state: &Value) {
@@ -462,6 +476,7 @@ impl<W: Write> Session<W> {
             Err(err) => log::debug!("set watcher read failed: {err}"),
         }
         let lobby = lobby.clone();
+        let before = self.current_slot;
         rotation::reconcile_rotation(
             &mut self.rotation,
             &lobby,
@@ -469,6 +484,9 @@ impl<W: Write> Session<W> {
             &mut self.current_slot,
             port,
         );
+        if self.current_slot != before {
+            self.follow_seat();
+        }
     }
 
     fn member_tick(&mut self) -> crate::util::Result<()> {
@@ -509,6 +527,7 @@ impl<W: Write> Session<W> {
             return Ok(());
         }
         if let Some(lobby) = self.lobby.clone() {
+            let before = self.current_slot;
             rotation::reconcile_rotation(
                 &mut self.rotation,
                 &lobby,
@@ -516,6 +535,9 @@ impl<W: Write> Session<W> {
                 &mut self.current_slot,
                 self.retroarch.command_port(),
             );
+            if self.current_slot != before {
+                self.follow_seat();
+            }
         }
         Ok(())
     }
