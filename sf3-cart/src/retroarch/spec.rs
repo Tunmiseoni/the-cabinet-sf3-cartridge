@@ -238,6 +238,9 @@ pub(super) fn write_overrides(
     let mut content = String::new();
     content.push_str("config_save_on_exit = \"false\"\n");
     content.push_str("video_fullscreen = \"false\"\n");
+    // No title bar, so a Cabinet in cabinet mode shows the whole game. Windows and Linux honour
+    // it; RetroArch on macOS (1.22) keeps its title bar regardless.
+    content.push_str("video_window_show_decorations = \"false\"\n");
     // macOS: pin MoltenVK for the session. RetroArch's Metal driver is broken on
     // Apple Silicon + macOS 26 (~8 fps; libretro/RetroArch#18442), and a
     // menu-selected driver is not persisted (`config_save_on_exit = "false"`), so
@@ -567,6 +570,7 @@ mod tests {
             provider.spec(&request(role, &rom, "100.64.0.2")).unwrap();
             let content = overrides(&provider, role);
             assert!(content.contains("network_cmd_enable = \"true\""));
+            assert!(content.contains("video_window_show_decorations = \"false\""));
             assert!(
                 content.contains("network_cmd_port = \"55355\""),
                 "wrong command port for {role:?}: {content}"
