@@ -29,6 +29,7 @@ jobs:
             platform: windows-x86_64
             built: fbneo_libretro.dll
             asset: fbneo_libretro-windows-x86_64.dll
+            ldflags: -static
 
     runs-on: ${{ matrix.os }}
 
@@ -47,6 +48,8 @@ jobs:
           install: git make mingw-w64-x86_64-gcc
 
       - name: Build
+        env:
+          LDFLAGS: ${{ matrix.ldflags }}
         run: core/build.sh out
 
       - name: Check the Windows core needs no MinGW runtime
