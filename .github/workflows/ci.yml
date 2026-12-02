@@ -15,7 +15,7 @@ concurrency:
 
 env:
   CABINET_REPO: https://github.com/Tunmiseoni/the-cabinet
-  CABINET_REV: 178d12a5bd8440ff8173802a34da4623b91a1dcd
+  CABINET_REV: 37f87765db1a10bfa0370e4b0414bc5dcad68592
 
 jobs:
   check:
