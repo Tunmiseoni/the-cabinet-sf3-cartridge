@@ -57,6 +57,7 @@ impl Settings {
             port,
             mute_spectators: !flag(settings, "spectator_sound"),
             isolated_config: flag(settings, "isolated_config"),
+            fullscreen: flag(settings, "fullscreen"),
             ..Options::default()
         };
         if let Some(program) = text(settings, "retroarch") {
@@ -89,6 +90,7 @@ mod tests {
         assert_eq!(settings.options.port, 55435);
         assert!(settings.options.mute_spectators);
         assert!(!settings.options.isolated_config);
+        assert!(!settings.options.fullscreen);
     }
 
     #[test]
@@ -101,6 +103,7 @@ mod tests {
             "netplay_port": "55500",
             "spectator_sound": true,
             "isolated_config": true,
+            "fullscreen": true,
         })))
         .unwrap();
         assert_eq!(settings.options.program, PathBuf::from("/opt/retroarch"));
@@ -109,6 +112,7 @@ mod tests {
         assert_eq!(settings.options.port, 55500);
         assert!(!settings.options.mute_spectators);
         assert!(settings.options.isolated_config);
+        assert!(settings.options.fullscreen);
     }
 
     #[test]

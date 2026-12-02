@@ -49,6 +49,7 @@ pub(super) fn provider(scratch: &Scratch) -> RetroArch {
         mute_spectators: true,
         max_ping_ms: 0,
         isolated_config: false,
+        fullscreen: false,
         autoconfig_dir: None,
         host_config: None,
         core_dir: None,

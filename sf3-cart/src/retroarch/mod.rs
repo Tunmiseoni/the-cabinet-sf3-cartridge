@@ -136,6 +136,7 @@ pub struct Options {
     pub command_port: u16,
     pub mute_spectators: bool,
     pub isolated_config: bool,
+    pub fullscreen: bool,
 }
 
 impl Default for Options {
@@ -146,6 +147,7 @@ impl Default for Options {
             command_port: 0,
             mute_spectators: true,
             isolated_config: false,
+            fullscreen: false,
         }
     }
 }
@@ -159,6 +161,7 @@ pub struct RetroArch {
     mute_spectators: bool,
     max_ping_ms: u32,
     isolated_config: bool,
+    fullscreen: bool,
     autoconfig_dir: Option<PathBuf>,
     host_config: Option<PathBuf>,
     core_dir: Option<PathBuf>,
@@ -186,6 +189,7 @@ impl RetroArch {
             mute_spectators: options.mute_spectators,
             max_ping_ms: 0,
             isolated_config: options.isolated_config,
+            fullscreen: options.fullscreen,
             autoconfig_dir,
             host_config,
             core_dir,

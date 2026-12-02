@@ -237,7 +237,7 @@ pub(super) fn write_overrides(
 
     let mut content = String::new();
     content.push_str("config_save_on_exit = \"false\"\n");
-    content.push_str("video_fullscreen = \"false\"\n");
+    content.push_str(&format!("video_fullscreen = \"{}\"\n", provider.fullscreen));
     // No title bar, so a Cabinet in cabinet mode shows the whole game. Windows and Linux honour
     // it; RetroArch on macOS (1.22) keeps its title bar regardless.
     content.push_str("video_window_show_decorations = \"false\"\n");
@@ -545,6 +545,22 @@ mod tests {
         } else {
             assert!(!content.contains("video_driver"));
         }
+    }
+
+    #[test]
+    fn sessions_start_windowed_unless_fullscreen_is_chosen() {
+        let scratch = Scratch::new("fullscreen");
+        let rom = scratch.rom();
+        let mut provider = provider(&scratch);
+        provider
+            .spec(&request(Role::P1, &rom, "100.64.0.2"))
+            .unwrap();
+        assert!(overrides(&provider, Role::P1).contains("video_fullscreen = \"false\""));
+        provider.fullscreen = true;
+        provider
+            .spec(&request(Role::P1, &rom, "100.64.0.2"))
+            .unwrap();
+        assert!(overrides(&provider, Role::P1).contains("video_fullscreen = \"true\""));
     }
 
     #[test]
