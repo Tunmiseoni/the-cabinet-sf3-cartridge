@@ -62,8 +62,9 @@ pub(crate) fn render(view: &View) -> Vec<Widget> {
             text: COIN_PROMPT.to_string(),
             target: Some(view.own_id.to_string()),
         }),
-        Some(nick) => widgets.push(Widget::Text {
-            value: format!("Waiting for {} to coin in", view.name(nick)),
+        Some(nick) => widgets.push(Widget::Prompt {
+            text: format!("Waiting for {} to coin in", view.name(nick)),
+            target: None,
         }),
         None => {
             if let Some(rotation) = &lobby.rotation {
@@ -167,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_incoming_player_is_prompted_to_coin_in() {
+    fn the_incoming_player_is_prompted_and_the_others_see_who_they_wait_for() {
         let mut lobby = lobby();
         let mut seats = lobby.seats();
         seats.set(2, Some("p-three".into()));
@@ -185,10 +186,14 @@ mod tests {
             target: Some("n3".into())
         }));
         let mine = render(&view(&lobby, "p-one", "n1", &maps));
-        assert!(mine.contains(&Widget::Text {
-            value: "Waiting for Player Three to coin in".into()
+        assert!(mine.contains(&Widget::Prompt {
+            text: "Waiting for Player Three to coin in".into(),
+            target: None
         }));
-        assert!(!mine.iter().any(|w| matches!(w, Widget::Prompt { .. })));
+        assert!(!mine.contains(&Widget::Prompt {
+            text: COIN_PROMPT.into(),
+            target: Some("n1".into())
+        }));
     }
 
     #[test]
