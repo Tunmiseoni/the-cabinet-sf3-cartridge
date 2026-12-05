@@ -135,6 +135,7 @@ pub struct Options {
     pub port: u16,
     pub command_port: u16,
     pub mute_spectators: bool,
+    pub keep_muted: bool,
     pub isolated_config: bool,
     pub fullscreen: bool,
 }
@@ -146,6 +147,7 @@ impl Default for Options {
             port: constants::RETROARCH_DEFAULT_PORT,
             command_port: 0,
             mute_spectators: true,
+            keep_muted: false,
             isolated_config: false,
             fullscreen: false,
         }
@@ -159,6 +161,7 @@ pub struct RetroArch {
     command_port: u16,
     overrides_dir: PathBuf,
     mute_spectators: bool,
+    keep_muted: bool,
     max_ping_ms: u32,
     isolated_config: bool,
     fullscreen: bool,
@@ -187,6 +190,7 @@ impl RetroArch {
             command_port: options.command_port,
             overrides_dir,
             mute_spectators: options.mute_spectators,
+            keep_muted: options.keep_muted,
             max_ping_ms: 0,
             isolated_config: options.isolated_config,
             fullscreen: options.fullscreen,

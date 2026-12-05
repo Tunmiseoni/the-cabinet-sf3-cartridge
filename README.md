@@ -52,6 +52,7 @@ commit.
 | When hosting, play as | Player 1 (default), Player 2 or Spectate |
 | Netplay port | default 55435 |
 | Hear the game while spectating | spectators are muted unless set |
+| Keep RetroArch muted | RetroArch starts muted in every seat and seat changes never unmute it |
 | Ignore my own RetroArch settings | start from a clean RetroArch config |
 
 Left + right and up + down (SOCD) are not a setting: every machine uses Simultaneous Neutral, because
