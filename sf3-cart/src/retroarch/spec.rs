@@ -361,13 +361,11 @@ pub(super) fn write_overrides(
         "content_video_history_path = \"{}\"\n",
         playlists.join("content_video_history.lpl").display()
     ));
-    if role == Role::Spectator {
+    if role == Role::Spectator || start_as_spectator {
         content.push_str("netplay_start_as_spectator = \"true\"\n");
-        if provider.mute_spectators {
-            content.push_str("audio_mute_enable = \"true\"\n");
-        }
-    } else if start_as_spectator {
-        content.push_str("netplay_start_as_spectator = \"true\"\n");
+    }
+    if provider.keep_muted || (role == Role::Spectator && provider.mute_spectators) {
+        content.push_str("audio_mute_enable = \"true\"\n");
     }
 
     let path = overrides_path(&provider.overrides_dir, role);
@@ -654,6 +652,22 @@ mod tests {
         let overrides =
             std::fs::read_to_string(overrides_path(&provider.overrides_dir, Role::P1)).unwrap();
         assert!(!overrides.contains("audio_mute_enable"));
+    }
+
+    #[test]
+    fn keep_muted_mutes_every_role() {
+        let scratch = Scratch::new("mute-kept");
+        let rom = scratch.rom();
+        let mut provider = provider(&scratch);
+        provider.keep_muted = true;
+        provider.mute_spectators = false;
+        for role in [Role::P1, Role::P2, Role::Spectator] {
+            provider.spec(&request(role, &rom, "100.64.0.2")).unwrap();
+            assert!(
+                overrides(&provider, role).contains("audio_mute_enable = \"true\""),
+                "{role:?} was not muted"
+            );
+        }
     }
 
     #[test]

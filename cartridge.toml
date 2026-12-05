@@ -85,6 +85,11 @@ label = "Hear the game while spectating"
 type  = "bool"
 
 [[settings]]
+key   = "keep_muted"
+label = "Keep RetroArch muted"
+type  = "bool"
+
+[[settings]]
 key   = "fullscreen"
 label = "Play fullscreen"
 type  = "bool"

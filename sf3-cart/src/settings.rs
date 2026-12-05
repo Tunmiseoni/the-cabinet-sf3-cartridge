@@ -56,6 +56,7 @@ impl Settings {
         let mut options = Options {
             port,
             mute_spectators: !flag(settings, "spectator_sound"),
+            keep_muted: flag(settings, "keep_muted"),
             isolated_config: flag(settings, "isolated_config"),
             fullscreen: flag(settings, "fullscreen"),
             ..Options::default()
@@ -89,6 +90,7 @@ mod tests {
         assert_eq!(settings.host_seat, HostSeat::Player(1));
         assert_eq!(settings.options.port, 55435);
         assert!(settings.options.mute_spectators);
+        assert!(!settings.options.keep_muted);
         assert!(!settings.options.isolated_config);
         assert!(!settings.options.fullscreen);
     }
@@ -102,6 +104,7 @@ mod tests {
             "host_seat": "Spectate",
             "netplay_port": "55500",
             "spectator_sound": true,
+            "keep_muted": true,
             "isolated_config": true,
             "fullscreen": true,
         })))
@@ -111,6 +114,7 @@ mod tests {
         assert_eq!(settings.host_seat, HostSeat::Spectate);
         assert_eq!(settings.options.port, 55500);
         assert!(!settings.options.mute_spectators);
+        assert!(settings.options.keep_muted);
         assert!(settings.options.isolated_config);
         assert!(settings.options.fullscreen);
     }

@@ -47,6 +47,7 @@ pub(super) fn provider(scratch: &Scratch) -> RetroArch {
         command_port: 55355,
         overrides_dir: scratch.dir.join("cfg"),
         mute_spectators: true,
+        keep_muted: false,
         max_ping_ms: 0,
         isolated_config: false,
         fullscreen: false,

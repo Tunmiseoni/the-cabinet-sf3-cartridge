@@ -240,7 +240,10 @@ impl<W: Write> Session<W> {
             retroarch,
         } = prepared;
         let first_to = settings.first_to;
-        let mute = Mute::new(settings.options.mute_spectators);
+        let mute = Mute::new(
+            settings.options.mute_spectators,
+            settings.options.keep_muted,
+        );
         let host_seat = match settings.host_seat {
             HostSeat::Player(seat) => Some(seat),
             HostSeat::Spectate => None,
